@@ -1,0 +1,338 @@
+# Kubernetes 部署模板
+# 使用方法：将 <占位符> 替换为实际值
+
+---
+# ============================================
+# ConfigMap - 配置管理
+# ============================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: <service-name>-config
+  namespace: <namespace>
+data:
+  app.properties: |
+    # 应用配置
+    app.name=<service-name>
+    app.version=<version>
+    
+    # 数据库配置（建议使用 Secret）
+    db.host=<db-host>
+    db.port=5432
+    db.name=<db-name>
+    db.pool.size=20
+    
+    # 缓存配置
+    redis.host=<redis-host>
+    redis.port=6379
+    redis.database=0
+    
+    # 日志配置
+    log.level=INFO
+    log.format=json
+
+---
+# ============================================
+# Secret - 敏感信息
+# ============================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: <service-name>-secret
+  namespace: <namespace>
+type: Opaque
+data:
+  # Base64 编码的值，生产环境请使用外部密钥管理
+  db.username: <base64-encoded-username>
+  db.password: <base64-encoded-password>
+  api.key: <base64-encoded-api-key>
+
+---
+# ============================================
+# Deployment - 应用部署
+# ============================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: <service-name>
+  namespace: <namespace>
+  labels:
+    app: <service-name>
+    version: <version>
+  annotations:
+    kubernetes.io/change-cause: "部署 <version>"
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: <service-name>
+  template:
+    metadata:
+      labels:
+        app: <service-name>
+        version: <version>
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: <service-account>
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: <service-name>
+          image: <registry>/<service-name>:<version>
+          imagePullPolicy: IfNotPresent
+          
+          # 环境变量
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: <service-name>-secret
+                  key: db.username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: <service-name>-secret
+                  key: db.password
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          
+          # 端口
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          
+          # 资源限制
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "256Mi"
+            limits:
+              cpu: "2000m"
+              memory: "512Mi"
+          
+          # 健康检查
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          
+          # 启动检查
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 0
+            periodSeconds: 5
+            failureThreshold: 30
+          
+          # 挂载配置
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      
+      volumes:
+        - name: config
+          configMap:
+            name: <service-name>-config
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 100Mi
+      
+      # 亲和性调度
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - <service-name>
+                topologyKey: kubernetes.io/hostname
+        
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 80
+              preference:
+                matchExpressions:
+                  - key: node-type
+                    operator: In
+                    values:
+                      - application
+      
+      # 容忍度
+      tolerations:
+        - key: "dedicated"
+          operator: "Equal"
+          value: "application"
+          effect: "NoSchedule"
+
+---
+# ============================================
+# Service - 服务暴露
+# ============================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: <service-name>
+  namespace: <namespace>
+  labels:
+    app: <service-name>
+spec:
+  type: ClusterIP
+  selector:
+    app: <service-name>
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+
+---
+# ============================================
+# HorizontalPodAutoscaler - 自动扩缩容
+# ============================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: <service-name>-hpa
+  namespace: <namespace>
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: <service-name>
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+    - type: Pods
+      pods:
+        metric:
+          name: http_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: "1000"
+
+---
+# ============================================
+# Ingress - 入口路由
+# ============================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: <service-name>-ingress
+  namespace: <namespace>
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    nginx.ingress.kubernetes.io/limit-rps: "1000"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - <domain>
+      secretName: <tls-secret>
+  rules:
+    - host: <domain>
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: <service-name>
+                port:
+                  number: 80
+
+---
+# ============================================
+# PodDisruptionBudget - 中断预算
+# ============================================
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: <service-name>-pdb
+  namespace: <namespace>
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: <service-name>
+
+---
+# ============================================
+# ServiceMonitor - Prometheus 监控
+# ============================================
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: <service-name>-monitor
+  namespace: <namespace>
+  labels:
+    app: <service-name>
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: <service-name>
+  endpoints:
+    - port: metrics
+      interval: 15s
+      path: /metrics
+
+---
+# 版权声明
+# 本模板为开源项目 microservice-architect 的组成部分，遵循 MIT 许可证。
+# © 2026 your-github-username

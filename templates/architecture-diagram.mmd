@@ -1,0 +1,217 @@
+# 架构图模板 (Mermaid Format)
+# 使用方法：将此内容复制到支持 Mermaid 的编辑器（如 Typora、Notion、GitHub）
+# 注意：Mermaid 的语法可能随版本更新，建议查看官方文档：https://mermaid.js.org
+
+## 一、系统上下文图 (System Context Diagram)
+# 显示系统与外部参与者的关系
+
+graph TB
+    subgraph 外部系统
+        direction LR
+        ExternalSystemA[外部系统 A<br/>如：支付平台]
+        ExternalSystemB[外部系统 B<br/>如：短信服务]
+    end
+    
+    subgraph 用户
+        direction LR
+        UserA[用户类型 A<br/>如：普通用户]
+        UserB[用户类型 B<br/>如：管理员]
+    end
+    
+    subgraph 你的系统
+        YourSystem[系统名称<br/>系统简介]
+    end
+    
+    UserA -->|使用| YourSystem
+    UserB -->|管理| YourSystem
+    YourSystem -->|调用| ExternalSystemA
+    YourSystem -->|调用| ExternalSystemB
+    ExternalSystemA -.->|回调| YourSystem
+    ExternalSystemB -.->|回调| YourSystem
+
+---
+
+## 二、容器图 (Container Diagram)
+# 显示系统内部的容器（应用、数据库、服务）
+
+graph TB
+    subgraph 用户设备
+        WebApp[Web 应用<br/>React/Vue]
+        MobileApp[移动端 App<br/>iOS/Android]
+    end
+    
+    subgraph 服务器
+        subgraph 应用服务器
+            API_Gateway[API 网关<br/>Kong/APISIX]
+            WebServer[Web 服务<br/>Nginx]
+        end
+        
+        subgraph 应用集群
+            App1[应用实例 1]
+            App2[应用实例 2]
+            App3[应用实例 N]
+        end
+        
+        subgraph 数据存储
+            DB[(主数据库<br/>PostgreSQL)]
+            Redis[(Redis 缓存)]
+            MQ[消息队列<br/>Kafka]
+        end
+    end
+    
+    WebApp -->|HTTPS| WebServer
+    MobileApp -->|HTTPS| API_Gateway
+    WebServer -->|反向代理| API_Gateway
+    API_Gateway -->|负载均衡| App1
+    API_Gateway -->|负载均衡| App2
+    API_Gateway -->|负载均衡| AppN
+    App1 --> DB
+    App2 --> DB
+    AppN --> DB
+    App1 --> Redis
+    App2 --> Redis
+    AppN --> Redis
+    App1 --> MQ
+    App2 --> MQ
+    AppN --> MQ
+
+---
+
+## 三、组件图 (Component Diagram)
+# 显示应用内部的组件结构
+
+graph TB
+    subgraph 应用服务
+        Controller[控制器层<br/>REST API]
+        Service[业务服务层<br/>核心逻辑]
+        Repository[数据访问层<br/>ORM]
+    end
+    
+    subgraph 领域模型
+        Entity[实体<br/>数据库映射]
+        DTO[数据传输对象<br/>API 出入参]
+        VO[视图对象<br/>返回前端]
+    end
+    
+    subgraph 基础设施
+        CacheService[缓存服务<br/>Redis]
+        MessageService[消息服务<br/>Kafka]
+        ExternalAPIClient[外部 API 客户端]
+    end
+    
+    Controller --> Service
+    Controller --> DTO
+    Service --> Repository
+    Service --> CacheService
+    Service --> MessageService
+    Service --> ExternalAPIClient
+    Repository --> Entity
+    Controller --> VO
+
+---
+
+## 四、部署图 (Deployment Diagram)
+# 显示系统的物理部署结构
+
+graph TB
+    subgraph 云服务商
+        subgraph 可用区 A
+            VM1[虚拟机 1<br/>应用服务器]
+            VM2[虚拟机 2<br/>数据库主节点]
+        end
+        
+        subgraph 可用区 B
+            VM3[虚拟机 3<br/>应用服务器]
+            VM4[虚拟机 4<br/>数据库从节点]
+        end
+        
+        subgraph 负载均衡
+            SLB[SLB<br/>负载均衡器]
+        end
+        
+        subgraph CDN
+            CDN[CDN<br/>内容分发网络]
+        end
+    end
+    
+    subgraph 监控
+        Prometheus[Prometheus<br/>监控]
+        Grafana[Grafana<br/>可视化]
+        AlertManager[AlertManager<br/>告警]
+    end
+    
+    User --> CDN
+    CDN --> SLB
+    SLB --> VM1
+    SLB --> VM3
+    VM1 --> VM2
+    VM3 --> VM4
+    VM2 -.->|主从同步| VM4
+    Prometheus -.->|采集指标| VM1
+    Prometheus -.->|采集指标| VM3
+    Prometheus --> Grafana
+    Prometheus --> AlertManager
+
+---
+
+## 五、时序图 (Sequence Diagram)
+# 显示交互的时间顺序
+
+sequenceDiagram
+    participant Client as 客户端
+    participant Gateway as API 网关
+    participant ServiceA as 服务 A
+    participant ServiceB as 服务 B
+    participant DB as 数据库
+    
+    Client->>Gateway: POST /api/resource
+    Gateway->>ServiceA: 转发请求
+    ServiceA->>ServiceA: 参数校验
+    ServiceA->>DB: 查询数据
+    DB-->>ServiceA: 返回结果
+    
+    alt 数据存在
+        ServiceA->>ServiceB: 调用服务 B
+        ServiceB->>DB: 写入数据
+        DB-->>ServiceB: 写入成功
+        ServiceB-->>ServiceA: 返回结果
+        ServiceA-->>Gateway: 200 OK
+        Gateway-->>Client: 响应数据
+    else 数据不存在
+        ServiceA-->>Gateway: 404 Not Found
+        Gateway-->>Client: 错误信息
+    end
+
+---
+
+## 六、流程图 (Flowchart)
+# 显示业务流程
+
+flowchart TD
+    Start([开始]) --> Input[/用户输入/]
+    Input --> Validate{参数校验}
+    
+    Validate -->|通过| CheckCache{检查缓存}
+    Validate -->|失败| Error([返回错误])
+    
+    CheckCache -->|命中| ReturnCache([返回缓存])
+    CheckCache -->|未命中| QueryDB[(查询数据库)]
+    
+    QueryDB --> CheckDB{检查数据}
+    CheckDB -->|存在| UpdateCache[更新缓存]
+    CheckDB -->|不存在| DefaultData[使用默认值]
+    
+    UpdateCache --> ReturnData([返回数据])
+    DefaultData --> ReturnData
+    
+    ReturnCache --> End([结束])
+    ReturnData --> End
+    Error --> End
+
+---
+
+## 版权声明
+
+本模板为开源项目 `microservice-architect` 的组成部分，遵循 MIT 许可证。
+
+© 2026 your-github-username

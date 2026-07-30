@@ -1,0 +1,106 @@
+# ============================================
+# Microservice Architect Skill - .gitignore
+# ============================================
+
+# 系统文件
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# 编辑器配置
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 环境变量和密钥（重要！绝不提交）
+.env
+.env.local
+.env.*.local
+
+# API Keys 和 Token
+*.key
+*.pem
+*.crt
+*.cert
+secrets.yaml
+secrets.yml
+
+# 构建产物
+build/
+dist/
+target/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# 日志文件
+*.log
+logs/
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+*.bak
+*.old
+
+# 缓存
+.cache/
+.parcel-cache/
+.eslintcache
+
+# IDE 插件
+.vscode/extensions/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+*.egg
+
+# Rust
+/target/
+Cargo.lock.bak
+
+# Go
+/vendor/
+*.test
+
+# Java
+*.class
+*.jar
+*.war
+*.ear
+*.log
+.gradle/
+build/
+out/
+
+# 个人配置（不提交）
+# 取消注释下方行来忽略个人配置文件
+# personal-config.md
+
+# Git 本地配置
+.gitattributes.local
+
+# ============================================
+# 重要安全提醒
+# ============================================
+# 1. 绝不要在代码中硬编码 API Keys、密码、Token 等敏感信息
+# 2. 使用环境变量或密钥管理服务（如 HashiCorp Vault）
+# 3. 使用 .gitignore 排除敏感文件
+# 4. 定期检查 Git 历史，确保未泄漏敏感信息
+# ============================================
